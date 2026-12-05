@@ -1,7 +1,15 @@
 import json
+from textual.theme import Theme
 
 from textual.app import App, ComposeResult
 from textual.widgets import Header, Footer, Static, ListView, ListItem, Label, Input
+
+WISTERIA = Theme(
+    name="wisteria", primary="#9d7cd8", accent="#9d7cd8", secondary="#89b4fa",
+    success="#95c799", warning="#dfb58e", error="#eb6f92",
+    foreground="#e6e1f0", background="#181622", surface="#221f30",
+    variables={"border": "#332e45", "border-blurred": "#332e45",
+               "text-muted": "#c9c3d6", "text-disabled": "#6e6885"})
 
 def save_timeline(data):
     with open('tl.json', 'w', encoding='utf-8') as f:
@@ -24,17 +32,24 @@ class TimelineApp(App):
     ]
     CSS = """
         #summary {
-            border: solid green;
+            border: solid $accent;
             border-title-align: center;
             text-align: center;
             padding: 1 2;
             height: auto;
+            background: $surface;
+            color: $text-muted;
         }
 
         #tasks {
-            border: solid cyan;
+            border: solid $border;
             padding: 1 2;
             height: 1fr;
+            background: $surface; 
+        }
+
+        #tasks > ListItem {
+            color: $text-muted;
         }
 
         #new_task {
@@ -158,6 +173,8 @@ class TimelineApp(App):
         self.query_one("#tasks", ListView).focus()
 
     def on_mount(self):
+        self.register_theme(WISTERIA)
+        self.theme = "wisteria"
         self.update_view()
 
     def on_resize(self):
