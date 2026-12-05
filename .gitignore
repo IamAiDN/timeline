@@ -1,4 +1,7 @@
 tl.json
+tl.json.broken
+tl.json.tmp
+
 __pycache__/
 .venv/
 

@@ -1,6 +1,7 @@
 import json
-from textual.theme import Theme
+import os
 
+from textual.theme import Theme
 from textual.app import App, ComposeResult
 from textual.widgets import Header, Footer, Static, ListView, ListItem, Label, Input
 
@@ -15,14 +16,19 @@ WISTERIA = Theme(
                "block-cursor-foreground": "#e6e1f0"})
 
 def save_timeline(data):
-    with open('tl.json', 'w', encoding='utf-8') as f:
+    tmp = "tl.json.tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=4)
+    os.replace(tmp, "tl.json")
 
 def load_timeline():
     try:
         with open("tl.json", encoding="utf-8") as f:
             return json.load(f)
     except FileNotFoundError:
+        return None
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        os.replace("tl.json", "tl.json.broken")
         return None
 
 class TimelineApp(App):
@@ -129,9 +135,21 @@ class TimelineApp(App):
         box.focus()
 
     def action_new_project(self):
+        if load_timeline():
+            self.input_mode = "confirm"
+            box = self.query_one("#new_task", Input)
+            box.placeholder = "Type y and press Enter to replace the project (Esc cancels)"
+            box.value = ""
+            box.display = True
+            box.focus()
+        else:
+            self.start_project_input()
+
+    def start_project_input(self):
         self.input_mode = "project"
         box = self.query_one("#new_task", Input)
         box.placeholder = "Project Name, length in days (e.g. Game Jam 14)"
+        box.value = ""
         box.display = True
         box.focus()
 
@@ -142,8 +160,17 @@ class TimelineApp(App):
         self.query_one("#tasks", ListView).focus()
 
     def on_input_submitted(self, event: Input.Submitted):
-        is_project = getattr(self, "input_mode", "task") == "project"
+        mode = getattr(self, "input_mode", "task")
         text = event.value.strip()
+        if mode == "confirm":
+            if text.lower() == "y":
+                self.start_project_input()
+            else:
+                event.input.value = ""
+                event.input.display = False
+                self.query_one("#tasks", ListView).focus()
+            return
+        is_project = mode == "project"
         is_hours = "--hours" in text
         text = text.replace("--hours", "").strip()
         try:

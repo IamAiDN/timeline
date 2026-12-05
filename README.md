@@ -65,3 +65,14 @@ Sound Effects 5 --hours
 ## Data
 
 The timeline is saved to `tl.json` in the directory you run the app from. It is ignored by git.
+
+
+## Known limitations
+- The timine is stored in `tl.json` in the directory you launch from - run the app from the same folder each time.
+- Only run one instance at a time. There is no file locking, so two windows would overwrite each other on save.
+- There is no undo. Creating a new project asks for confirmation because it clears the task list.
+- Durations are in hours only; there are no calender dates or working-day calculations.
+
+## Troubleshooting
+- **The app starts empty even thoug `tl.json` exists.** the file wssn't valid JSON. The app renamed it to `tl.json.broken` and started fresh; fix the file and rename it back.
+- **A `tl.json.tmp` file appears.** A save was interrupted. Your real `tl.json` still holds the last good version - just delet the `.tmp` file.
