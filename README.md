@@ -4,7 +4,8 @@
 
 A lightweight terminal timeline & Gantt chart manager for project timelines.
 
-<img width="682" height="300" alt="Screenshot of tl in terminal" src="https://github.com/user-attachments/assets/38d43918-f4a9-4688-a1ca-af27f9135028" />
+<img width="1856" height="1037" alt="image" src="https://github.com/user-attachments/assets/0c2511fd-f77e-47ff-a36d-d1b347bbe807" />
+<img width="1860" height="1039" alt="image" src="https://github.com/user-attachments/assets/095cf49c-9148-46d6-a110-b45dd3858f21" />
 
 </div>
 
