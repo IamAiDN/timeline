@@ -9,7 +9,10 @@ WISTERIA = Theme(
     success="#95c799", warning="#dfb58e", error="#eb6f92",
     foreground="#e6e1f0", background="#181622", surface="#221f30",
     variables={"border": "#332e45", "border-blurred": "#332e45",
-               "text-muted": "#c9c3d6", "text-disabled": "#6e6885"})
+               "text-muted": "#c9c3d6", "text-disabled": "#6e6885",
+               "block-cursor-background": "#332e45",
+               "block-cursor-blurred-background": "#332e45",
+               "block-cursor-foreground": "#e6e1f0"})
 
 def save_timeline(data):
     with open('tl.json', 'w', encoding='utf-8') as f:
@@ -78,9 +81,9 @@ class TimelineApp(App):
         bar_width = max(10, self.size.width - 10)
         how_many_filled_blocks = min(int((total_hours / data["Project Length(Total Hours)"]) * bar_width), bar_width)
         empty_blocks = bar_width - how_many_filled_blocks
-        bar = "█" * how_many_filled_blocks + "░" * empty_blocks
+        bar = f"[$accent]{'█' * how_many_filled_blocks}[/][$border]{'░' * empty_blocks}[/]"
         self.query_one("#summary", Static).border_title = data["Project Name"]
-        summary_text = f"You Have {remaining} hours left out of {data['Project Length(Total Hours)']}\n\n[{bar}]"
+        summary_text = f"You Have {remaining} hours left out of {data['Project Length(Total Hours)']}\n\n\\[{bar}]"
         if total_hours > data["Project Length(Total Hours)"]:
             summary_text += "\nMaths is fuckey, you got more hours allocated than you have in total!"
         self.query_one("#summary", Static).update(summary_text)
@@ -95,11 +98,13 @@ class TimelineApp(App):
             filled = min(raw_blocks, max(0, bar_width - left_empty))
             right_empty = max(0, bar_width - left_empty - filled)
 
-            task_bar = "░" * left_empty + "█" * filled + "░" * right_empty
+            task_bar = (f"[$border]{'░' * left_empty}[/]"
+                                    f"[$accent]{'█' * filled}[/]"
+                                    f"[$border]{'░' * right_empty}[/]")
             status = "[✓]" if task["Done"] else "[ ]"
             elapsed_hours += task["Hours"]
 
-            row_text = f"{i} - {task['Task']} - Hours Dedicated: {task['Hours']} - {status}\n[{task_bar}]"
+            row_text = f"{i} - {task['Task']} - Hours Dedicated: {task['Hours']} - {status}\n\\[{task_bar}]"
             task_list.append(ListItem(Label(row_text)))
         if data["Tasks"]:
             self.call_after_refresh(setattr, task_list, "index", min(prev or 0, len(data["Tasks"]) - 1))
