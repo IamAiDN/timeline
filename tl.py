@@ -1,92 +1,167 @@
-import argparse
 import json
 
-parser = argparse.ArgumentParser("Description: Line 10 - Not sure what to write so just filling temps to see how it flows this is a long string of around 164 chars")
-
-parser.add_argument("--name", required= False, help= "Name of the project Timeline", metavar="")
-parser.add_argument("--length", required= False, help= "Lenght of the Timeline in days",type= float, metavar= "")
-parser.add_argument("--task", required= False, help= "Define the task as a string E.G art, use quotations around somthing with spaces", type= str, metavar= "")
-parser.add_argument("--duration", required= False, help= "How many hours / days dedicated to a task", type= float, metavar= "")
-parser.add_argument("--hours", action="store_true", help= "Treat --duration as hours instead of days")
-parser.add_argument("--done", help= "Marks a task complete", type= int)
-
-args = parser.parse_args()
-
-data = {
-    "Project Name": args.name,
-    "Project Length(Total Hours)": args.length,
-    "Tasks": []
-}
-
-tasks = {
-    "Task": args.task,
-    "Hours": args.duration,
-    "Done": False
-}
+from textual.app import App, ComposeResult
+from textual.widgets import Header, Footer, Static, ListView, ListItem, Label, Input
 
 def save_timeline(data):
     with open('tl.json', 'w', encoding='utf-8') as f:
-        json.dump(data, f, ensure_ascii=False, indent = 4)
+        json.dump(data, f, ensure_ascii=False, indent=4)
 
 def load_timeline():
-    with open('tl.json') as f:
-        d = json.load(f)
-        return d
+    try:
+        with open("tl.json", encoding="utf-8") as f:
+            return json.load(f)
+    except FileNotFoundError:
+        return None
 
-def display_timeline(data):
-    total_hours = sum(t["Hours"] for t in data["Tasks"] if not t["Done"])
-    remaining = data["Project Length(Total Hours)"] - total_hours
-    bar_width = 25
-    how_many_filled_blocks = min(int((total_hours / data["Project Length(Total Hours)"]) * bar_width), bar_width)
-    empty_blocks = bar_width - how_many_filled_blocks
-    bar = "█" * how_many_filled_blocks + "░" * empty_blocks
-    elapsed_hours = 0
-    
-    print(f"{data['Project Name']}")
-    print(f"You have {remaining} hours left out of {data['Project Length(Total Hours)']}")
-    print(f"[{bar}]")
+class TimelineApp(App):
+    BINDINGS = [
+        ("q", "quit", "Quit"),
+        ("space", "toggle_selected", "Toggle Done"),
+        ("a", "add_task", "Add Task"),
+        ("n", "new_project", "New Project"),
+        ("escape", "cancel_input", "Cancel")
+    ]
+    CSS = """
+        #summary {
+            border: solid green;
+            border-title-align: center;
+            text-align: center;
+            padding: 1 2;
+            height: auto;
+        }
 
-    for i, task in enumerate(data["Tasks"], start=1):
-        left_empty = int(elapsed_hours / data['Project Length(Total Hours)'] * bar_width)
-        raw_blocks = max(1, int((task["Hours"] / data['Project Length(Total Hours)']) * bar_width))
-        filled = min(raw_blocks, max(0, bar_width - left_empty))
-        right_empty = max(0, bar_width - left_empty - filled)
+        #tasks {
+            border: solid cyan;
+            padding: 1 2;
+            height: 1fr;
+        }
 
-        task_bar = "░" * left_empty + "█" * filled + "░" * right_empty
-        
-        if task["Done"] == True:
-            status = "[✓]"
-        else:
-            status = "[ ]"
+        #new_task {
+            display: none;
+        }
+    """
 
-        elapsed_hours += task["Hours"]
-        
-        print(f"{[i]} - {task['Task']} - Hours Dedicated: {task['Hours']} - {status}")
-        print(f"[{task_bar}]")
+    def compose(self) -> ComposeResult:
+        yield Header()
+        yield Static("Summary goes here", id="summary")
+        yield ListView(id="tasks")
+        yield Input(placeholder="Task Name, duration in days (add --hours for hours)", id="new_task")
+        yield Footer()
 
-    if total_hours > data["Project Length(Total Hours)"]:
-        print("Maths is fuckey, you got more hours allocated than you have in total!")
+    def update_view(self):
+        data = load_timeline()
+        length = (data or {}).get("Project Length(Total Hours)") or 0
+        if not data or length <= 0:
+            summary_text = f"You currently have no project - press n to create one"
+            summary = self.query_one("#summary", Static)
+            summary.border_title = "No Project"
+            summary.update(summary_text)
+            return
+        total_hours = sum(t["Hours"] for t in data["Tasks"] if not t["Done"])
+        remaining = data["Project Length(Total Hours)"] - total_hours
+        bar_width = max(10, self.size.width - 10)
+        how_many_filled_blocks = min(int((total_hours / data["Project Length(Total Hours)"]) * bar_width), bar_width)
+        empty_blocks = bar_width - how_many_filled_blocks
+        bar = "█" * how_many_filled_blocks + "░" * empty_blocks
+        self.query_one("#summary", Static).border_title = data["Project Name"]
+        summary_text = f"You Have {remaining} hours left out of {data['Project Length(Total Hours)']}\n\n[{bar}]"
+        if total_hours > data["Project Length(Total Hours)"]:
+            summary_text += "\nMaths is fuckey, you got more hours allocated than you have in total!"
+        self.query_one("#summary", Static).update(summary_text)
 
-if args.name or args.length:
-    if args.length is not None:
-        data["Project Length(Total Hours)"] = args.length * 24
-    save_timeline(data)
+        elapsed_hours = 0
+        task_list = self.query_one("#tasks", ListView)
+        prev = task_list.index
+        task_list.clear()
+        for i, task in enumerate(data["Tasks"], start=1):
+            left_empty = min(int(elapsed_hours / data['Project Length(Total Hours)'] * bar_width), bar_width)
+            raw_blocks = max(1, int((task["Hours"] / data['Project Length(Total Hours)']) * bar_width))
+            filled = min(raw_blocks, max(0, bar_width - left_empty))
+            right_empty = max(0, bar_width - left_empty - filled)
 
-if args.done is not None:
-    existing_data = load_timeline()
-    existing_data["Tasks"][args.done - 1]["Done"] = True
-    save_timeline(existing_data)
+            task_bar = "░" * left_empty + "█" * filled + "░" * right_empty
+            status = "[✓]" if task["Done"] else "[ ]"
+            elapsed_hours += task["Hours"]
 
-if args.task and args.duration is not None:
-    if args.hours == True:
-        args.duration
-    elif args.hours == False:
-        args.duration * 24
-        tasks["Hours"] = args.duration * 24
-    existing_data = load_timeline()
-    existing_data["Tasks"].append(tasks)
-    save_timeline(existing_data)
-elif args.task:
-    print("You forgot to assign hours with that task")
+            row_text = f"{i} - {task['Task']} - Hours Dedicated: {task['Hours']} - {status}\n[{task_bar}]"
+            task_list.append(ListItem(Label(row_text)))
+        if data["Tasks"]:
+            self.call_after_refresh(setattr, task_list, "index", min(prev or 0, len(data["Tasks"]) - 1))
+            
+    def action_toggle_selected(self):
+        existing_data = load_timeline()
+        if not existing_data:
+            return
+        task_list = self.query_one("#tasks", ListView)
+        idx = task_list.index
+        if idx is not None:
+            existing_data["Tasks"][idx]["Done"] = not existing_data["Tasks"][idx]["Done"]
+            save_timeline(existing_data)
+            self.update_view()
+            self.call_after_refresh(setattr, task_list, "index", idx)
 
-display_timeline(load_timeline())
+    def action_add_task(self):
+        self.input_mode = "task"
+        box = self.query_one("#new_task", Input)
+        box.placeholder = "Task Name, duration in days (add --hours for hours)"
+        box.display = True
+        box.focus()
+
+    def action_new_project(self):
+        self.input_mode = "project"
+        box = self.query_one("#new_task", Input)
+        box.placeholder = "Project Name, length in days (e.g. Game Jam 14)"
+        box.display = True
+        box.focus()
+
+    def action_cancel_input(self):
+        box = self.query_one("#new_task", Input)
+        box.value = ""
+        box.display = False
+        self.query_one("#tasks", ListView).focus()
+
+    def on_input_submitted(self, event: Input.Submitted):
+        is_project = getattr(self, "input_mode", "task") == "project"
+        text = event.value.strip()
+        is_hours = "--hours" in text
+        text = text.replace("--hours", "").strip()
+        try:
+            name, dur = text.replace(",", " ").rsplit(" ", 1)
+            val = float(dur.strip())
+            if val <= 0:
+                msg = "Project length must be more than zero, e.g 'Project title 14'" if is_project else "Duration must be greater than zero"
+                self.notify(msg, severity="warning")
+                return
+            if is_project:
+                new_data = {
+                    "Project Name": name.strip(),
+                    "Project Length(Total Hours)": val * 24,
+                    "Tasks": []
+                }
+                save_timeline(new_data)
+            else:
+                hours = val if is_hours else val * 24
+                existing_data = load_timeline()
+                if not existing_data:
+                    self.notify("No project yet - Press Esc, then n", severity="warning")
+                    return
+                existing_data["Tasks"].append({"Task": name.strip(), "Hours": hours, "Done": False})
+                save_timeline(existing_data)
+            self.update_view()
+        except ValueError:
+            msg = "Enter a project name and days, e.g. 'Project title 14'" if is_project else "Finish with a number, like 'Test 2' (add --hours for hours)"
+            self.notify(msg, severity="warning")
+            return
+        event.input.value = ""
+        event.input.display = False
+        self.query_one("#tasks", ListView).focus()
+
+    def on_mount(self):
+        self.update_view()
+
+    def on_resize(self):
+        self.update_view()
+
+if __name__ == "__main__":
+    TimelineApp().run()
